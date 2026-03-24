@@ -1,6 +1,14 @@
 package sem;
-import java.io.BufferedWriter;
 import java.lang.*;
+import java.lang.reflect.Type;
+
+import aux.Error;
+
+import lexer.Token;
+import sym.EnumType;
+import sym.Standard;
+import sym.TypeSy;
+
 import java.io.*;
 
 public class Semantics {
@@ -64,23 +72,165 @@ public class Semantics {
 /*                        Semantics                     */
 /********************************************************/
 
-public Semantics(String traceFileName) {
-    openTraceFile(traceFileName);
-}
+   public Semantics(String traceFileName) {
+      openTraceFile(traceFileName);
+   }
 
-public static void SemanticAnalysis(ast.AST E) {
-    if (E instanceof ast.PROGRAM) {
-       PROGRAM((ast.PROGRAM) E); 
-    } else {
-       closeTraceFile();
-       aux.Error.Internal("SemanticAnalysis", "Node " + E.getClass().getName() + " unexpected.");
-    };
-}
+   public static void SemanticAnalysis(ast.AST E) {
+      if (E instanceof ast.PROGRAM) {
+         PROGRAM((ast.PROGRAM) E); 
+      } else {
+         closeTraceFile();
+         aux.Error.Internal("SemanticAnalysis", "Node " + E.getClass().getName() + " unexpected.");
+      };
+   }
 
-public static void PROGRAM(ast.PROGRAM E) {
-   ENTER(E);
-   EXIT(E);
-}
+   public static void PROGRAM(ast.PROGRAM E) {
+      ENTER(E);
+      EXIT(E);
+   }
+
+   /******************************************************************************/
+   /* ︎isArithmeticType(T) returns true if T is a type you can                    */
+   /* perform arithmetic on.                                                     */
+   /******************************************************************************/
+   boolean isArithmeticType (TypeSy T) {
+     return isIntType(T) || isRealType(T);
+   }
+
+   boolean isIntType (TypeSy T){
+      return ( T.GetName().equals( Standard.IntType.GetName() ) );
+   }
+
+   boolean isRealType (TypeSy T){
+      return ( T.GetName().equals( Standard.RealType.GetName() ) );
+   }
+
+   boolean isCharType (TypeSy T){
+      return ( T.GetName().equals( Standard.CharType.GetName() ) );
+   }
+
+   boolean isBoolType (TypeSy T){
+      return ( T.GetName().equals( Standard.BoolType.GetName() ) );
+   }
+
+   boolean areSameType (TypeSy L, TypeSy R){
+      return ( L.GetName().equals( R.GetName() ) );
+   }
+
+   /******************************************************************************/
+   /* resultType(op,L,R) returns the resulting type when we apply the            */
+   /* operator op (binary) to the types L and R.                                          */
+   /******************************************************************************/
+   TypeSy resultType (int op, TypeSy L, TypeSy R) {
+      TypeSy result = Standard.NoType;
+
+      /* BEGIN TASK_1 */
+      if ( ( L.GetName().equals( R.GetName() ) ) ){
+
+         switch (op) {
+            case Token.PLUS, Token.MINUS, Token.STAR, Token.SLASH:
+               if ( isArithmeticType(L) ) 
+                  result = new TypeSy(L.GetName(), L.GetPos(), level);
+               else Error.Sem(L.GetPos(), "Numeric type expected");
+               break;
+
+            case Token.PERCENT:
+               if ( isIntType(L) ){
+                  result = new TypeSy(L.GetName(), L.GetPos(), level);
+               } else
+                  Error.Sem(L.GetPos(), "Integer type expected");
+               break;
+
+            case Token.LT, Token.LE, Token.GT, Token.GE, Token.EQ, Token.NE:
+               if ( (isArithmeticType(L) || isCharType(L) ) )
+                  result = new EnumType("BOOLEAN", L.GetPos(), level);
+               else Error.Sem(L.GetPos(), "Scalar or reference type expected");
+
+               break;
+
+            case Token.AND, Token.OR:
+               if ( isBoolType(L) )
+                  result = new EnumType("BOOLEAN", L.GetPos(), level);
+               else
+                  Error.Sem(L.GetPos(), "Boolean type expected");
+               break;
+
+            default:
+               Error.Sem(L.GetPos(), "Unknown Operator");
+               break;
+         }
+      } else
+         Error.Sem(L.GetPos(), "Type missmatch");
+
+      /* END TASK_1 */
+      return result;
+   }
+
+   /******************************************************************************/
+   /* resultType(op,R) returns the resulting type when we apply the            */
+   /* operator op (unary) to the type R.                                          */
+   /******************************************************************************/
+   TypeSy resultType (int op, TypeSy R) {
+      TypeSy result = Standard.NoType;
+
+      /* BEGIN TASK_1 */
+      switch (op) {
+         case Token.NOT:
+            if ( isBoolType(R) )
+               result = new EnumType(Standard.BoolType.GetName(), R.GetPos(), level);
+            else 
+               Error.Sem(R.GetPos(), "Boolean type expected");
+            break;
+
+         case Token.MINUS:
+            if ( isArithmeticType(R) ){
+               result = new TypeSy(R.GetName(), R.GetPos(), level);
+            } else
+               Error.Sem(R.GetPos(), "Numeric type expected");
+            break;
+
+         case Token.TRUNC:
+            if (isRealType(R))
+               result = new TypeSy(R.GetName(), R.GetPos(), level);
+            else 
+               Error.Sem(R.GetPos(), "Real type expected");
+            break;
+
+         case Token.FLOAT:
+            if (isIntType(R))
+               result = new TypeSy(R.GetName(), R.GetPos(), level);
+            else 
+               Error.Sem(R.GetPos(), "Integer type expected");
+            break;
+
+         default:
+            Error.Sem(R.GetPos(), "Unknown Operator");
+            break;
+      }
+
+      /* END TASK_1 */
+      return result;
+   }
+
+   /******************************************************************************/
+   /* ︎areAssignmentCompatible(L,R) returns true if a value of type R             */
+   /* can be assigned to a variable of type L.                                   */
+   /******************************************************************************/
+   boolean areAssignmentCompatible(TypeSy L, TypeSy R){
+      boolean result = true;
+      /* BEGIN TASK_2 */
+      if ( !( isArithmeticType(L) || isCharType(L) || isBoolType(L)) ){
+         Error.Sem(L.GetPos(), "Scalar type expected");
+         return false;
+      } 
+      if ( ! areSameType(L, R) ){
+         Error.Sem(L.GetPos(), "Type missmatch in assignment statement");
+         return false;
+      }
+      /* END TASK_2 */
+      return result;
+   }
 
    public static void main (String args[]) throws IOException{
       if (args[0] == null) {
