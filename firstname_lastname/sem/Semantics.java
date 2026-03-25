@@ -9,6 +9,7 @@ import sym.EnumType;
 import sym.Env;
 import sym.Standard;
 import sym.SyTab;
+import sym.Symbol;
 import sym.TypeSy;
 
 import java.io.*;
@@ -107,17 +108,29 @@ public class Semantics {
    /*                        DECLARATIONS                   */
    /********************************************************/
 
-   public static void decls (DECLS node){
-      if (node.left instanceof VARDECL)
-         varDecl(node);
-      else if (node.left instanceof CONSTDECL)
-         constDecl(node);
-      else if (node.left instanceof ARRAYDECL)
-         arrayDecl(node);
-      else if (node.left instanceof RECORDDECL)
-         recordDecl(node);
-      else if (node.left instanceof PROCDECL)
-         procedureDecl(node);
+    /******************************************************************************/
+    /* Recursively walk a sequence a declarations. DECLNULL indicates the end of  */
+    /* the sequence.                                                              */
+    /******************************************************************************/
+   public static void decls(DECLS n) {
+       if (n instanceof DECLNULL) {
+          n.idsOut = n.idsIn;
+       } else {
+         n.left.env = n.right.env = n.env;
+
+         n.left.idsIn = n.idsIn;       // inherit from above
+         Symbol sy = decl(n.left);     // declare
+
+         n.right.idsIn = (sy!=null) ? n.idsIn.insert(sy) : n.idsIn;  // inherit down
+         n.right.env = n.env;    // inherit standard env down
+         decls(n.right);
+         n.idsOut = n.right.idsOut;    // synthesize
+       }
+    }
+
+   public static Symbol decl (DECLARATION declaration){
+
+      return new Symbol("null", level, level);
    }
 
    private static void procedureDecl(DECLS node) {
@@ -168,7 +181,9 @@ public class Semantics {
    /********************************************************/
    /*                STATEMENTS & EXPRESSIONS               */
    /********************************************************/
+   public static void stats(STATS stats){
 
+   }
 
 
    /******************************************************************************/
