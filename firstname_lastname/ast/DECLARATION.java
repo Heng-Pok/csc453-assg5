@@ -1,8 +1,11 @@
 package ast;
+
+import sym.SyTab;
+
 public class DECLARATION extends AST {
    public String ident;          // Input Attribute
 
-
+   public SyTab idsIn;
 
    public GraphvizData graphvizData() {
       return new GraphvizData(
