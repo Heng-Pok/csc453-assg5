@@ -7,6 +7,7 @@ import aux.Error;
 import lexer.Token;
 import sym.EnumType;
 import sym.Standard;
+import sym.SyTab;
 import sym.TypeSy;
 
 import java.io.*;
@@ -94,27 +95,27 @@ public class Semantics {
    /* ︎isArithmeticType(T) returns true if T is a type you can                    */
    /* perform arithmetic on.                                                     */
    /******************************************************************************/
-   boolean isArithmeticType (TypeSy T) {
+   public static boolean isArithmeticType (TypeSy T) {
      return isIntType(T) || isRealType(T);
    }
 
-   boolean isIntType (TypeSy T){
+   public static boolean isIntType (TypeSy T){
       return ( T.GetName().equals( Standard.IntType.GetName() ) );
    }
 
-   boolean isRealType (TypeSy T){
+   public static boolean isRealType (TypeSy T){
       return ( T.GetName().equals( Standard.RealType.GetName() ) );
    }
 
-   boolean isCharType (TypeSy T){
+   public static boolean isCharType (TypeSy T){
       return ( T.GetName().equals( Standard.CharType.GetName() ) );
    }
 
-   boolean isBoolType (TypeSy T){
+   public static boolean isBoolType (TypeSy T){
       return ( T.GetName().equals( Standard.BoolType.GetName() ) );
    }
 
-   boolean areSameType (TypeSy L, TypeSy R){
+   public static boolean areSameType (TypeSy L, TypeSy R){
       return ( L.GetName().equals( R.GetName() ) );
    }
 
@@ -122,7 +123,7 @@ public class Semantics {
    /* resultType(op,L,R) returns the resulting type when we apply the            */
    /* operator op (binary) to the types L and R.                                          */
    /******************************************************************************/
-   TypeSy resultType (int op, TypeSy L, TypeSy R) {
+   public static TypeSy resultType (int op, TypeSy L, TypeSy R) {
       TypeSy result = Standard.NoType;
 
       /* BEGIN TASK_1 */
@@ -171,11 +172,12 @@ public class Semantics {
    /* resultType(op,R) returns the resulting type when we apply the            */
    /* operator op (unary) to the type R.                                          */
    /******************************************************************************/
-   TypeSy resultType (int op, TypeSy R) {
+   public static TypeSy resultType (int op, TypeSy R) {
       TypeSy result = Standard.NoType;
 
       /* BEGIN TASK_1 */
       switch (op) {
+
          case Token.NOT:
             if ( isBoolType(R) )
                result = new EnumType(Standard.BoolType.GetName(), R.GetPos(), level);
@@ -217,10 +219,11 @@ public class Semantics {
    /* ︎areAssignmentCompatible(L,R) returns true if a value of type R             */
    /* can be assigned to a variable of type L.                                   */
    /******************************************************************************/
-   boolean areAssignmentCompatible(TypeSy L, TypeSy R){
+   public static boolean areAssignmentCompatible(TypeSy L, TypeSy R){
       boolean result = true;
       /* BEGIN TASK_2 */
-      if ( !( isArithmeticType(L) || isCharType(L) || isBoolType(L)) ){
+      if ( !( isArithmeticType(L) || isCharType(L) || isBoolType(L)) || 
+            !( isArithmeticType(R) || isCharType(R) || isBoolType(R))){
          Error.Sem(L.GetPos(), "Scalar type expected");
          return false;
       } 
