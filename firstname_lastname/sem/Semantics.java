@@ -1,7 +1,7 @@
 package sem;
 import java.lang.*;
 import java.lang.reflect.Type;
-
+import ast.*;
 import aux.Error;
 
 import lexer.Token;
@@ -102,6 +102,74 @@ public class Semantics {
       stats(E.stats);
       EXIT(E);
    }
+
+   /********************************************************/
+   /*                        DECLARATIONS                   */
+   /********************************************************/
+
+   public static void decls (DECLS node){
+      if (node.left instanceof VARDECL)
+         varDecl(node);
+      else if (node.left instanceof CONSTDECL)
+         constDecl(node);
+      else if (node.left instanceof ARRAYDECL)
+         arrayDecl(node);
+      else if (node.left instanceof RECORDDECL)
+         recordDecl(node);
+      else if (node.left instanceof PROCDECL)
+         procedureDecl(node);
+   }
+
+   private static void procedureDecl(DECLS node) {
+      // TODO Auto-generated method stub
+   }
+
+   private static void recordDecl(DECLS node) {
+      // TODO Auto-generated method stub
+   }
+
+   private static void arrayDecl(DECLS node) {
+      // TODO Auto-generated method stub
+   }
+
+   private static void constDecl(DECLS node) {
+      // TODO Auto-generated method stub
+   }
+
+   private static void varDecl(DECLS node) {
+      // TODO Auto-generated method stub
+   }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+   /********************************************************/
+   /*                STATEMENTS & EXPRESSIONS               */
+   /********************************************************/
+
+
 
    /******************************************************************************/
    /* ︎isArithmeticType(T) returns true if T is a type you can                    */
