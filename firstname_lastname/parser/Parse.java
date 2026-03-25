@@ -298,7 +298,7 @@ public class Parse {
       match(block_FOLLOW);
       match(program_FOLLOW);
       EXIT("PROGRAM");
-      System.out.println(program.toString(level));
+      //System.out.println(program.toString(level));
       closeTraceFile();
       return program;
    }

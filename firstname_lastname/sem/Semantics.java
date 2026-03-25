@@ -6,6 +6,7 @@ import aux.Error;
 
 import lexer.Token;
 import sym.EnumType;
+import sym.Env;
 import sym.Standard;
 import sym.SyTab;
 import sym.TypeSy;
@@ -88,6 +89,17 @@ public class Semantics {
 
    public static void PROGRAM(ast.PROGRAM E) {
       ENTER(E);
+      E.decls.idsIn = new SyTab();
+      Env env = new Env(Standard.SyTab());
+      // System.out.println("program: env= " + env.toString());
+      E.decls.env = env;
+      decls(E.decls);
+      // System.out.println("Collected symbols: " + n.decls.idsOut.toString());
+
+      Env env1 = env.cons(E.decls.idsOut);
+      E.stats.env = env1; 
+
+      stats(E.stats);
       EXIT(E);
    }
 

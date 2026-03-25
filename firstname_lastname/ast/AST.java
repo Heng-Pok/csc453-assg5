@@ -1,8 +1,10 @@
 package ast;
 
+import sym.Env;
+
 public class AST {
    public int position;            // Input Attribute
-
+   public Env env;
     public AST(int position) {
 	this.position = position;
     }

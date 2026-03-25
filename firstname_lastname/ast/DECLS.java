@@ -1,10 +1,14 @@
 package ast;
+
+import sym.SyTab;
+
 public class DECLS extends AST {
    public DECLARATION left;           // Child
    public DECLS right;          // Child
 
    public String ident;          // Input Attribute
-
+    public SyTab idsIn;
+    public SyTab idsOut;
 
 
    public DECLS (DECLARATION left, DECLS right, int position) {
