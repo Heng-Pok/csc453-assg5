@@ -1,8 +1,21 @@
 /* Compile with 'dot -Tpng graph.gv > graph.png' */
 
-digraph problem2 { 
+digraph problem3 {
    standard [
-      shape="record"; 
+      shape="record";
       label="{int | float}";
    ];
+
+   sytab2 [
+      shape="record";
+      label="{struct S | void foo(char) | int main()}";
+   ];
+
+   sytab1 [
+      shape="record";
+      label="{char x | struct S z}";
+   ];
+
+   sytab1 -> sytab2;
+   sytab2 -> standard;
 }
