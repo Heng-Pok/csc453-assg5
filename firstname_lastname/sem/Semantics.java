@@ -2,6 +2,7 @@ package sem;
 import java.lang.*;
 import java.lang.reflect.Type;
 import ast.*;
+import sym.*;
 import aux.Error;
 
 import lexer.Token;
@@ -111,44 +112,205 @@ public class Semantics {
    /*                        DECLARATIONS                   */
    /********************************************************/
 
-   public static void decls(DECLS n) {
-       if (n instanceof DECLNULL) {
-          n.idsOut = n.idsIn;
-       } else {
-         n.left.env = n.right.env = n.env;
+    /******************************************************************************/
+    /* Recursively walk a sequence a declarations. DECLNULL indicates the end of  */
+    /* the sequence.                                                              */
+    /******************************************************************************/
+   public static void decls(DECLS node) {
+      if (node instanceof DECLNULL) {
+         node.idsOut = node.idsIn;
+      } else {
+         node.left.env = node.right.env = node.env;
 
-         n.left.idsIn = n.idsIn;
-         Symbol sy = decl(n.left);
+         // left node handling
+         node.left.idsIn = node.idsIn;       // inherit from above
+         Symbol sy = decl(node.left);     // declare
 
-         n.right.idsIn = (sy!=null) ? n.idsIn.insert(sy) : n.idsIn;
-         n.right.env = n.env;
-         decls(n.right);
-         n.idsOut = n.right.idsOut;
-       }
-    }
-
-   public static Symbol decl (DECLARATION declaration){
-      return new Symbol("null", level, level);
+         // right node (or right subtree) handling
+         node.right.idsIn = (sy!=null) ? node.idsIn.insert(sy) : node.idsIn;  // inherit down
+         node.right.env = node.env;    // inherit standard env down to the right
+         decls(node.right);
+         node.idsOut = node.right.idsOut;    // synthesize
+      }
    }
 
-   private static void procedureDecl(DECLS node) {
-      // TODO Auto-generated method stub
+   public static Symbol decl (DECLARATION node){
+      if (node.idsIn.locateByName(node.ident) != null) {
+         Error.SemId(node.position, "Multiple declaration", node.ident); 
+      }
+
+      Symbol sy =  null;
+      node.env = node.env.cons(node.idsIn);     // Heng's thought: env contains only standard types originally and so we do this in case we need to add in TypeSys like ARRAY
+      //System.out.println("decl: env=" + node.env.toString());
+
+      if (node instanceof VARDECL) { 
+         sy = varDecl((VARDECL)node);              //returns a var symbol
+      } else if (node instanceof CONSTDECL) {
+         sy = constDecl((CONSTDECL)node);          // returns a const symbol
+      } else if (node instanceof ARRAYDECL) {
+         sy = arrayDecl((ARRAYDECL)node);          // returns a type symbol
+      } else if (node instanceof RECORDDECL){
+         sy = recordDecl((RECORDDECL) node);       // returns a type symbol
+      } else if (node instanceof PROCDECL){
+         sy = procedureDecl((PROCDECL) node);}     // returns a procedure symbol
+
+
+      return sy;
    }
 
-   private static void recordDecl(DECLS node) {
-      // TODO Auto-generated method stub
+   private static Symbol procedureDecl(PROCDECL node) {
+      node.formals.idsIn = new SyTab();
+      Env env = new Env(Standard.SyTab());
+      node.formals.env = node.decls.env = env;
+      formals(node.formals);
+      //System.out.println("procedure " + node.ident + ": env= " + env.toString());
+      node.decls.idsIn = node.formals.idsOut;
+      decls(node.decls);
+      System.out.println("Collected symbols inside procedure " + node.ident + ": " + node.decls.idsOut.toString());
+
+      Env env1 = env.cons(node.decls.idsOut);
+      node.stats.env = env1; 
+
+      stats(node.stats);
+      
+      return new ProcedureSy(node.ident, node.position, level);
    }
 
-   private static void arrayDecl(DECLS node) {
-      // TODO Auto-generated method stub
+   private static void formals(DECLS node) {
+      if (node instanceof DECLNULL) {
+         node.idsOut = node.idsIn;
+      } else {
+         node.left.env = node.right.env = node.env;
+      
+         // left node handling
+         node.left.idsIn = node.idsIn;       // inherit from above
+         Symbol sy = formal(node.left);       // declare
+
+         // right node (or right subtree) handling
+         node.right.idsIn = (sy!=null) ? node.idsIn.insert(sy) : node.idsIn;  // inherit down
+         node.right.env = node.env;                                           // inherit standard env down to the right
+         formals(node.right);
+         node.idsOut = node.right.idsOut;    // synthesize
+      }
+
    }
 
-   private static void constDecl(DECLS node) {
+   private static Symbol formal(DECLARATION node) {
       // TODO Auto-generated method stub
+      if (node.idsIn.locateByName(node.ident) != null) {
+         Error.SemId(node.position, "Multiple declaration", node.ident); 
+      }
+
+      Symbol sy =  null;
+      node.env = node.env.cons(node.idsIn);
+      //System.out.println("formalDecl: env=" + node.env.toString());
+      if (node instanceof FORMALDECL)
+         sy = formalDecl((FORMALDECL) node);
+      
+      return sy;
    }
 
-   private static void varDecl(DECLS node) {
+   private static Symbol formalDecl(FORMALDECL node) {
+      Symbol sy = null;
+      Symbol tp = node.env.locateByName(node.typeName);
+
+      if (tp == null) {
+         Error.SemId(node.position, "Identifier not declared", node.typeName);
+      } else if (! (tp instanceof TypeSy)) {
+         Error.SemId(node.position, "Type identifier expected", node.typeName); 
+      } else {
+         sy = new FormalSy(node.ident, node.position, level);
+      };
+
+      return sy;   
+   }
+
+   private static Symbol recordDecl(RECORDDECL node) {
       // TODO Auto-generated method stub
+      node.fields.idsIn = new SyTab();
+      node.fields.env = new Env(Standard.SyTab());
+
+      fields(node.fields);
+
+      System.out.println("Field Decls's declsOut=" + node.fields.idsOut.toString());
+
+      Symbol sy = new RecordType(node.ident, node.position, level);
+
+      return sy;
+   }
+
+   private static void fields(DECLS node) {
+      if (node instanceof DECLNULL) {
+         node.idsOut = node.idsIn;
+      } else {
+         node.left.env = node.right.env = node.env;
+      
+         // left node handling
+         node.left.idsIn = node.idsIn;       // inherit from above
+         Symbol sy = field(node.left);       // declare
+         
+         // right node (or right subtree) handling
+         node.right.idsIn = (sy!=null) ? node.idsIn.insert(sy) : node.idsIn;  // inherit down
+         node.right.env = node.env;                                           // inherit standard env down to the right
+         fields(node.right);
+         node.idsOut = node.right.idsOut;    // synthesize
+      }
+   }
+
+   private static Symbol field (DECLARATION node){
+
+      if (node.idsIn.locateByName(node.ident) != null) {
+         Error.SemId(node.position, "Multiple declaration", node.ident); 
+      }
+
+      Symbol sy =  null;
+      node.env = node.env.cons(node.idsIn);
+      
+      if (node instanceof FIELDDECL)
+         sy = fieldDecl((FIELDDECL) node);
+      
+      return sy;
+
+   }
+
+   private static Symbol fieldDecl(FIELDDECL node) {
+      Symbol sy = null;
+      Symbol tp = node.env.locateByName(node.typeName);
+
+      if (tp == null) {
+         Error.SemId(node.position, "Identifier not declared", node.typeName);
+      } else if (! (tp instanceof TypeSy)) {
+         Error.SemId(node.position, "Type identifier expected", node.typeName); 
+      } else {
+         sy = new FieldSy(node.ident, node.position, level);
+      };
+
+      return sy;
+   }
+
+   private static Symbol arrayDecl(ARRAYDECL node) {
+      // TODO Auto-generated method stub
+      return null;
+   }
+
+   private static Symbol constDecl(CONSTDECL node) {
+      // TODO Auto-generated method stub
+      return null;
+   }
+
+   private static Symbol varDecl(VARDECL node) {
+      Symbol sy = null;
+
+      Symbol tp = node.env.locateByName(node.typeName);
+      if (tp == null) {
+         Error.SemId(node.position, "Identifier not declared", node.typeName);
+      } else if (! (tp instanceof TypeSy)) {
+         Error.SemId(node.position, "Type identifier expected", node.typeName); 
+      } else {
+         sy = new VariableSy (node.ident, (TypeSy)tp, node.position, level);
+      };
+
+      return sy;
    }
 
 

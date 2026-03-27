@@ -1,12 +1,11 @@
 package ast;
 public class ARRAYDECL extends DECLARATION {
    public EXPRESSION count;          // Child, the constant expression
-   public String elementTypeName;// Input Attribute
 
    public ARRAYDECL (String name, EXPRESSION expr, String type, int position) {
        super(name, position);
        this.count = expr;
-       this.elementTypeName = type;
+       this.typeName = type;
    }
 
    public GraphvizData graphvizData() {
@@ -14,7 +13,7 @@ public class ARRAYDECL extends DECLARATION {
              new String[][] {
                 {"position",position+""},
                 {"ident",ident},
-                {"elementTypeName",elementTypeName}
+                {"elementTypeName",typeName}
              },
              new AST[] {count},
              Graphviz.declShape,
@@ -25,7 +24,7 @@ public class ARRAYDECL extends DECLARATION {
        String s = blanks(indent) + 
                   "<ARRAYDECL " + 
                   "ident=\"" + ident + "\" " +
-                  "elementTypeName=\"" + elementTypeName + "\" " +
+                  "elementTypeName=\"" + typeName + "\" " +
                   "pos=\"" + position + "\">\n";
        s += count.toString(indent+1);
        s += blanks(indent) + "</ARRAYDECL>\n";

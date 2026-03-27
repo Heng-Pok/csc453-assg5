@@ -1,6 +1,5 @@
 package ast;
 public class VARDECL extends DECLARATION {
-   public String typeName;       // Input Attribute
 
    public VARDECL (String ident, String type, int position) {
        super(ident,position);
