@@ -1,6 +1,5 @@
 package ast;
 public class FORMALDECL extends DECLARATION {
-   public String typeName;       // Input Attribute
    public String mode;           // Input Attribute, "VAL" or "VAR"
 
    public FORMALDECL (String ident, String type, String mode, int position) {

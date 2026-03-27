@@ -1,6 +1,5 @@
 package ast;
 public class REFDECL extends DECLARATION {
-   public String typeName;       // Input Attribute
 
    public REFDECL (String name, String type, int position) {
        super(name, position);
