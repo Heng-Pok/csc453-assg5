@@ -166,7 +166,6 @@ public class Semantics {
       //System.out.println("procedure " + node.ident + ": env= " + env.toString());
       node.decls.idsIn = node.formals.idsOut;
       decls(node.decls);
-      System.out.println("Collected symbols inside procedure " + node.ident + ": " + node.decls.idsOut.toString());
 
       Env env1 = env.cons(node.decls.idsOut);
       node.stats.env = env1; 
@@ -232,7 +231,6 @@ public class Semantics {
 
       fields(node.fields);
 
-      System.out.println("Field Decls's declsOut=" + node.fields.idsOut.toString());
 
       Symbol sy = new RecordType(node.ident, node.position, level);
 
@@ -346,7 +344,7 @@ public class Semantics {
          TypeSy R = expr(a.right, s.env);
          if (!L.GetName().equals(Standard.NoType.GetName()) &&
              !R.GetName().equals(Standard.NoType.GetName())) {
-            areAssignmentCompatible(L, R);
+            areAssignmentCompatible(L, R, s.position);
          }
 
       } else if (s instanceof IF2) {
@@ -466,7 +464,7 @@ public class Semantics {
              R.GetName().equals(Standard.NoType.GetName())) {
             return Standard.NoType;
          }
-         return resultType(b.op, L, R);
+         return resultType(b.op, L, R, b.position);
 
       } else if (e instanceof UNARY) {
          UNARY u = (UNARY) e;
@@ -474,7 +472,7 @@ public class Semantics {
          if (R.GetName().equals(Standard.NoType.GetName())) {
             return Standard.NoType;
          }
-         return resultType(u.op, R);
+         return resultType(u.op, R, u.position);
 
       } else if (e instanceof DESIGNATOR) {
          return desig((DESIGNATOR) e, env);
@@ -578,7 +576,7 @@ public class Semantics {
    /* resultType(op,L,R) returns the resulting type when we apply the            */
    /* operator op (binary) to the types L and R.                                 */
    /******************************************************************************/
-   public static TypeSy resultType (int op, TypeSy L, TypeSy R) {
+   public static TypeSy resultType (int op, TypeSy L, TypeSy R, int pos) {
       TypeSy result = Standard.NoType;
 
       /* BEGIN TASK_1 */
@@ -587,37 +585,37 @@ public class Semantics {
          switch (op) {
             case Token.PLUS, Token.MINUS, Token.STAR, Token.SLASH:
                if ( isArithmeticType(L) )
-                  result = new TypeSy(L.GetName(), L.GetPos(), level);
-               else Error.Sem(L.GetPos(), "Numeric type expected");
+                  result = new TypeSy(L.GetName(), pos, level);
+               else Error.Sem(pos, "Numeric type expected");
                break;
 
             case Token.PERCENT:
                if ( isIntType(L) ){
-                  result = new TypeSy(L.GetName(), L.GetPos(), level);
+                  result = new TypeSy(L.GetName(), pos, level);
                } else
-                  Error.Sem(L.GetPos(), "Integer type expected");
+                  Error.Sem(pos, "Integer type expected");
                break;
 
             case Token.LT, Token.LE, Token.GT, Token.GE, Token.EQ, Token.NE:
                if ( (isArithmeticType(L) || isCharType(L) ) )
-                  result = new EnumType("BOOLEAN", L.GetPos(), level);
-               else Error.Sem(L.GetPos(), "Scalar or reference type expected");
+                  result = new EnumType("BOOLEAN", pos, level);
+               else Error.Sem(pos, "Scalar or reference type expected");
 
                break;
 
             case Token.AND, Token.OR:
                if ( isBoolType(L) )
-                  result = new EnumType("BOOLEAN", L.GetPos(), level);
+                  result = new EnumType("BOOLEAN", pos, level);
                else
-                  Error.Sem(L.GetPos(), "Boolean type expected");
+                  Error.Sem(pos, "Boolean type expected");
                break;
 
             default:
-               Error.Sem(L.GetPos(), "Unknown Operator");
+               Error.Sem(pos, "Unknown Operator");
                break;
          }
       } else
-         Error.Sem(L.GetPos(), "Type missmatch");
+         Error.Sem(pos, "Type missmatch");
 
       /* END TASK_1 */
       return result;
@@ -627,7 +625,7 @@ public class Semantics {
    /* resultType(op,R) returns the resulting type when we apply the              */
    /* operator op (unary) to the type R.                                         */
    /******************************************************************************/
-   public static TypeSy resultType (int op, TypeSy R) {
+   public static TypeSy resultType (int op, TypeSy R, int pos) {
       TypeSy result = Standard.NoType;
 
       /* BEGIN TASK_1 */
@@ -635,34 +633,34 @@ public class Semantics {
 
          case Token.NOT:
             if ( isBoolType(R) )
-               result = new EnumType(Standard.BoolType.GetName(), R.GetPos(), level);
+               result = new EnumType(Standard.BoolType.GetName(), pos, level);
             else
-               Error.Sem(R.GetPos(), "Boolean type expected");
+               Error.Sem(pos, "Boolean type expected");
             break;
 
          case Token.MINUS:
             if ( isArithmeticType(R) ){
-               result = new TypeSy(R.GetName(), R.GetPos(), level);
+               result = new TypeSy(R.GetName(), pos, level);
             } else
-               Error.Sem(R.GetPos(), "Numeric type expected");
+               Error.Sem(pos, "Numeric type expected");
             break;
 
          case Token.TRUNC:
             if (isRealType(R))
-               result = new TypeSy(Standard.IntType.GetName(), R.GetPos(), level);
+               result = new TypeSy(Standard.IntType.GetName(), pos, level);
             else
-               Error.Sem(R.GetPos(), "Real type expected");
+               Error.Sem(pos, "Real type expected");
             break;
 
          case Token.FLOAT:
             if (isIntType(R))
-               result = new TypeSy(Standard.RealType.GetName(), R.GetPos(), level);
+               result = new TypeSy(Standard.RealType.GetName(), pos, level);
             else
-               Error.Sem(R.GetPos(), "Integer type expected");
+               Error.Sem(pos, "Integer type expected");
             break;
 
          default:
-            Error.Sem(R.GetPos(), "Unknown Operator");
+            Error.Sem(pos, "Unknown Operator");
             break;
       }
 
@@ -674,16 +672,16 @@ public class Semantics {
    /* areAssignmentCompatible(L,R) returns true if a value of type R             */
    /* can be assigned to a variable of type L.                                   */
    /******************************************************************************/
-   public static boolean areAssignmentCompatible(TypeSy L, TypeSy R){
+   public static boolean areAssignmentCompatible(TypeSy L, TypeSy R, int pos){
       boolean result = true;
       /* BEGIN TASK_2 */
       if ( !( isArithmeticType(L) || isCharType(L) || isBoolType(L)) ||
             !( isArithmeticType(R) || isCharType(R) || isBoolType(R))){
-         Error.Sem(L.GetPos(), "Scalar type expected");
+         Error.Sem(pos, "Scalar type expected");
          return false;
       }
       if ( ! areSameType(L, R) ){
-         Error.Sem(L.GetPos(), "Type missmatch in assignment statement.");
+         Error.Sem(pos, "Type missmatch in assignment statement.");
          return false;
       }
       /* END TASK_2 */
