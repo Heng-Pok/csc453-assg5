@@ -590,7 +590,7 @@ public class Parse {
          currentDecl.left = new ARRAYDECL(name, expr(), null, pos);
          match(Token.OF);
          String type = current.getValue();
-         ((ARRAYDECL) currentDecl.left).elementTypeName = type;
+         ((ARRAYDECL) currentDecl.left).typeName = type;
          match(Token.IDENT);
       } else if (lookahead(Token.RECORD)){
          match(Token.RECORD);

@@ -1,6 +1,5 @@
 package ast;
 public class FIELDDECL extends DECLARATION {
-   public String typeName;       // Input Attribute
 
    public FIELDDECL (String name, String type, int position) {
        super(name, position);

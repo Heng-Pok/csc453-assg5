@@ -1,6 +1,5 @@
 package ast;
 public class CONSTDECL extends DECLARATION {
-   public String typeName;       // Input Attribute
    public EXPRESSION expr;           // Child, the value of the constant
 
    public CONSTDECL (String ident, String type, EXPRESSION expr, int position) {

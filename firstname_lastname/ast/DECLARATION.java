@@ -7,6 +7,8 @@ public class DECLARATION extends AST {
 
    public SyTab idsIn;
 
+   public String typeName;
+
    public GraphvizData graphvizData() {
       return new GraphvizData(
              new String[][] {
