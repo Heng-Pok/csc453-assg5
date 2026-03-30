@@ -268,6 +268,8 @@ public class Parse {
 
    public PROGRAM program () {
       // treat this as a main for the parser
+      if (!lookahead(program_FIRST))
+         return program;
       
       ENTER("PROGRAM"); 
       int pos = current.getPosition();
