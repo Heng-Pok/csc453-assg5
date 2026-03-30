@@ -6,17 +6,6 @@ import sym.*;
 import aux.Error;
 
 import lexer.Token;
-import sym.ArrayType;
-import sym.ConstSy;
-import sym.EnumType;
-import sym.Env;
-import sym.ProcedureSy;
-import sym.RecordType;
-import sym.Standard;
-import sym.SyTab;
-import sym.Symbol;
-import sym.TypeSy;
-import sym.VariableSy;
 
 import java.io.*;
 
@@ -100,7 +89,7 @@ public class Semantics {
       Env env = new Env(Standard.SyTab());
       E.decls.env = env;
       decls(E.decls);
-
+      //System.out.println("Collected symbols: " + E.decls.idsOut.toString());
       Env env1 = env.cons(E.decls.idsOut);
       E.stats.env = env1;
 
@@ -214,6 +203,7 @@ public class Semantics {
       Symbol tp = node.env.locateByName(node.typeName);
 
       if (tp == null) {
+         //System.out.println("inside formal decl....");
          Error.SemId(node.position, "Identifier not declared", node.typeName);
       } else if (! (tp instanceof TypeSy)) {
          Error.SemId(node.position, "Type identifier expected", node.typeName); 
@@ -227,13 +217,14 @@ public class Semantics {
    private static Symbol recordDecl(RECORDDECL node) {
       // TODO Auto-generated method stub
       node.fields.idsIn = new SyTab();
-      node.fields.env = new Env(Standard.SyTab());
+      node.fields.env = node.env;
 
       fields(node.fields);
 
-
       Symbol sy = new RecordType(node.ident, node.position, level);
-
+      ((RecordType)sy).Fields = node.fields.idsOut;
+      ((RecordType)sy).SetFieldSize(((RecordType)sy).Fields.count());
+      //System.out.println(sy);
       return sy;
    }
 
@@ -276,6 +267,7 @@ public class Semantics {
       Symbol tp = node.env.locateByName(node.typeName);
 
       if (tp == null) {
+         //System.out.println("inside field decl...");
          Error.SemId(node.position, "Identifier not declared", node.typeName);
       } else if (! (tp instanceof TypeSy)) {
          Error.SemId(node.position, "Type identifier expected", node.typeName); 
@@ -287,13 +279,84 @@ public class Semantics {
    }
 
    private static Symbol arrayDecl(ARRAYDECL node) {
-      // TODO Auto-generated method stub
-      return null;
+      Symbol elementType = node.env.locateByName(node.typeName);
+      Symbol exprType = expr(node.count, node.env);
+      Symbol sy = null;
+
+      if ( elementType == null ) {
+         Error.SemId(node.position, "Identifier not declared", node.typeName);
+      } else if (! (elementType instanceof TypeSy) ){
+         Error.SemId(node.position, "Type identifier expected", node.typeName);
+      } else if ( ! isIntType((TypeSy) exprType) ){
+         Error.Sem(node.position, "Integer expression expected");
+      } else if ( !isConst(node.count, node.env) ){
+         Error.Sem(node.position, "Constant expression expected");
+      } else {
+         sy = new ArrayType(node.ident, node.position, level);
+         ((ArrayType)sy).SetArrayElementType((TypeSy) elementType);
+         INTLIT countIntlit = (INTLIT) node.count; 
+         ((ArrayType)sy).SetArrayCount(Integer.parseInt(countIntlit.literal));
+      }
+      //System.out.println(sy);
+      return sy;
    }
 
    private static Symbol constDecl(CONSTDECL node) {
-      // TODO Auto-generated method stub
-      return null;
+      //System.out.println("checking const....");
+      TypeSy exprType = expr(node.expr, node.env);
+      // System.out.println("constDecl: env=" + n.env.toString());
+      Symbol tp = node.env.locateByName(node.typeName);
+      ConstSy sy = null;
+
+       // check if a type has been declared
+      if (tp == null) {
+         //System.out.println("Checking identifier declaration....");
+         Error.SemId(node.position, "Identifier not declared", node.typeName);
+         return sy;
+      } 
+
+      // check if the declared type exists
+      if (! (tp instanceof TypeSy)) {
+         Error.SemId(node.position, "Type identifier expected", node.typeName);
+         return sy; 
+      }
+
+      // check if the constant is a scalar
+      if ( 
+            (node.typeName.equals("INTEGER")) || 
+            (node.typeName.equals("REAL"))   ||
+            (node.typeName.equals("CHAR"))   ||
+            (node.typeName.equals("BOOLEAN"))
+         ){
+         sy = new ConstSy(node.ident, node.position, level);
+         sy.Type = (TypeSy) tp;
+      } 
+      
+      else {
+         Error.Sem(node.position, "Scalar type expected");
+         return sy;
+      }
+
+      if (exprType != null && !exprType.GetName().equals("$NOTYPE") ){
+         TypeSy type = (TypeSy) tp;
+
+         // check if the expr is also of the same type as the constant
+         //System.out.println(node.ident + ": " + type.GetName() + ", R: " + exprType.GetName() );
+         if (!areSameType(type, exprType)){
+            //System.out.println("Checking expr type....");
+            Error.Sem(node.position, "Wrong expression type");
+            return sy;
+         }
+
+         // check if the expr is constant-valued
+         if (!isBoolType(exprType) && !isConst(node.expr, node.env)){
+            Error.Sem(node.position, "Constant expression expected");
+         }
+      }
+      // if (exprType == null)
+      //    System.out.println("null detected...");
+
+      return sy;
    }
 
    private static Symbol varDecl(VARDECL node) {
@@ -301,6 +364,7 @@ public class Semantics {
 
       Symbol tp = node.env.locateByName(node.typeName);
       if (tp == null) {
+         //System.out.println("inside var decl...");
          Error.SemId(node.position, "Identifier not declared", node.typeName);
       } else if (! (tp instanceof TypeSy)) {
          Error.SemId(node.position, "Type identifier expected", node.typeName); 
@@ -421,6 +485,7 @@ public class Semantics {
             VARREF v = (VARREF) pc.des;
             Symbol sy = s.env.locateByName(v.ident);
             if (sy == null) {
+               //System.out.println("inside procall...");
                Error.Sem(s.position, "Identifier not declared");
             } else if (!(sy instanceof ProcedureSy)) {
                Error.Sem(s.position, "Procedure identifier expected");
@@ -483,6 +548,41 @@ public class Semantics {
       }
    }
 
+   public static boolean isConst (EXPRESSION e, Env env) {
+      if (e instanceof INTLIT) {
+         return true;
+
+      } else if (e instanceof REALLIT) {
+         return true;
+
+      } else if (e instanceof CHARLIT) {
+         return true;
+
+      } else if (e instanceof STRINGLIT) {
+         return true;
+
+      } else if (e instanceof BINARY) {
+         BINARY b = (BINARY) e;
+         boolean L = isConst(b.left, env);
+         boolean R = isConst(b.right, env);
+
+         return L && R;
+
+      } else if (e instanceof UNARY) {
+         UNARY u = (UNARY) e;
+         boolean R = isConst(u.left, env);
+         return R;
+
+      } else if (e instanceof DESIGNATOR){
+         VARREF v = (VARREF) e;
+         Symbol sy = env.locateByName(v.ident);
+         if (sy instanceof ConstSy){
+            return true;
+         }
+      }
+      return false;
+   }
+
    /******************************************************************************/
    /* desig(d, env) evaluates a designator chain, returning its type.            */
    /* Chain: VARREF -> (INDEX | FIELDREF)* -> DESNULL                            */
@@ -492,6 +592,7 @@ public class Semantics {
          VARREF v = (VARREF) d;
          Symbol sy = env.locateByName(v.ident);
          if (sy == null) {
+            //System.out.println("inside designator...");
             Error.SemId(v.position, "Identifier not declared", v.ident);
             return Standard.NoType;
          }
@@ -702,6 +803,10 @@ public class Semantics {
       parser.Parse parser = new parser.Parse(scanner,null);
       ast.PROGRAM ast = parser.program();
       sem.Semantics sem = new sem.Semantics(traceFile);
+
+      if (ast == null)
+         return;
+
       sem.SemanticAnalysis(ast);
 
    }
