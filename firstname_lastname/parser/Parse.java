@@ -361,9 +361,7 @@ public class Parse {
       if (lookahead(Token.IDENT)) {
          // Both assignment and proc call start with a designator.
          // Parse it, then disambiguate on the following token.
-         // NOTE: des() currently returns void; using DESNULL placeholder.
-         des();
-         DESIGNATOR d = new DESNULL(pos); // placeholder until des() returns DESIGNATOR
+         DESIGNATOR d = des();
          if (lookahead(Token.COLONEQ)) {
             // pattern 1a: assignment  des ‘:=’ expr
             match(Token.COLONEQ);
@@ -428,9 +426,7 @@ public class Parse {
          result = new WRITELN(pos);
       } else if (lookahead(Token.READ)) {
          match(Token.READ);
-         // NOTE: des() currently returns void; using DESNULL placeholder.
-         des();
-         DESIGNATOR d = new DESNULL(pos); // placeholder until des() returns DESIGNATOR
+         DESIGNATOR d = des();
          result = new READ(d, pos);
       } else {
          error(statement_FIRST);
@@ -636,7 +632,6 @@ public class Parse {
       match(Token.PROCEDURE);
 
       String ident = current.getValue();
-      int pos = current.getPosition();
 
       match(Token.IDENT);
       match(Token.LPAREN);
@@ -652,7 +647,9 @@ public class Parse {
       decls = decl_list();
       if (decls instanceof DECLNULL)
          decls.position += 1;
-      currentDecl.left = new PROCDECL(ident, formals, decls, block(), pos);
+      STATS body = block();
+      int pos = current.getPosition();
+      currentDecl.left = new PROCDECL(ident, formals, decls, body, pos);
    }
 
    //=============================== field_list ==================================
