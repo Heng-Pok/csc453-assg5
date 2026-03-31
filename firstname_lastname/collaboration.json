@@ -3,11 +3,11 @@
 
   "assignment"                       : "5",
   "number_of_students_in_your_group" : 2,
-  "student_1_firstname"              : "Bob",
-  "student_1_lastname"               : "Brown",
+  "student_1_firstname"              : "Hengsocheat",
+  "student_1_lastname"               : "Pok",
   "student_1_amount_of_work (%)"     : 50,
-  "student_2_firstname"              : "Alice",
-  "student_2_lastname"               : "Green",
+  "student_2_firstname"              : "Nathan",
+  "student_2_lastname"               : "Tebbs",
   "student_2_amount_of_work (%)"     : 50,
-  "collaboration_description"        : "Describe here how you collaborated on this assignment."
+  "collaboration_description"        : "Nathan mainly worked on the theory problems, stats and expr sides of things as well as the testing script(s) and executable(s) whereas Heng worked on decls and resultType checking as well as some mechanics for checking expr validity."
 }

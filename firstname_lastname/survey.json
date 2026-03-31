@@ -4,20 +4,20 @@
   "assignment": "5",
 
   "number of hours spent on this assignment" :
-           0,
+           48,
 
   "how difficult I found this assignment to be [1=trivial,    5=impossible]": 
-           0,
+           4,
 
   "amount I learnt from this assignment        [1=nothing,    5=a lot]":      
-           0,
+           5,
 
   "I enjoyed this assignment                   [1=not at all, 5=a lot]":      
-           0,
+           1,
 
   "I experienced the following problems": 
-           "",
+           "Minor ambiguity in the specs & a few test cases' flaws",
 
   "here is how I think you can improve the assignment for next year": 
-           ""
+           "Addressing the above"
 }
