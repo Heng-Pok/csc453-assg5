@@ -149,38 +149,41 @@ public class Semantics {
 
    private static Symbol procedureDecl(PROCDECL node) {
       node.formals.idsIn = new SyTab();
-      Env env = new Env(Standard.SyTab());
+      Env env = node.env;  // use outer env so procedure body sees outer scope
       node.formals.env = node.decls.env = env;
       formals(node.formals);
-      //System.out.println("procedure " + node.ident + ": env= " + env.toString());
       node.decls.idsIn = node.formals.idsOut;
       decls(node.decls);
 
       Env env1 = env.cons(node.decls.idsOut);
-      node.stats.env = env1; 
+      node.stats.env = env1;
 
       stats(node.stats);
-      
-      return new ProcedureSy(node.ident, node.position, level);
+
+      ProcedureSy proc = new ProcedureSy(node.ident, node.position, level);
+      proc.SetProcFormals(node.formals.idsOut);
+      return proc;
    }
 
    private static void formals(DECLS node) {
+      formalsHelper(node, 0);
+   }
+
+   private static void formalsHelper(DECLS node, int count) {
       if (node instanceof DECLNULL) {
          node.idsOut = node.idsIn;
       } else {
          node.left.env = node.right.env = node.env;
-      
-         // left node handling
-         node.left.idsIn = node.idsIn;       // inherit from above
-         Symbol sy = formal(node.left);       // declare
 
-         // right node (or right subtree) handling
-         node.right.idsIn = (sy!=null) ? node.idsIn.insert(sy) : node.idsIn;  // inherit down
-         node.right.env = node.env;                                           // inherit standard env down to the right
-         formals(node.right);
-         node.idsOut = node.right.idsOut;    // synthesize
+         node.left.idsIn = node.idsIn;
+         Symbol sy = formal(node.left);
+         if (sy instanceof FormalSy) ((FormalSy) sy).SetFormalNumber(count);
+
+         node.right.idsIn = (sy != null) ? node.idsIn.insert(sy) : node.idsIn;
+         node.right.env = node.env;
+         formalsHelper(node.right, count + 1);
+         node.idsOut = node.right.idsOut;
       }
-
    }
 
    private static Symbol formal(DECLARATION node) {
@@ -208,10 +211,13 @@ public class Semantics {
       } else if (! (tp instanceof TypeSy)) {
          Error.SemId(node.position, "Type identifier expected", node.typeName); 
       } else {
-         sy = new FormalSy(node.ident, node.position, level);
+         FormalSy fsy = new FormalSy(node.ident, node.position, level);
+         fsy.SetType((TypeSy) tp);
+         fsy.SetFormalMode(node.mode);
+         sy = fsy;
       };
 
-      return sy;   
+      return sy;
    }
 
    private static Symbol recordDecl(RECORDDECL node) {
@@ -272,7 +278,9 @@ public class Semantics {
       } else if (! (tp instanceof TypeSy)) {
          Error.SemId(node.position, "Type identifier expected", node.typeName); 
       } else {
-         sy = new FieldSy(node.ident, node.position, level);
+         FieldSy fsy = new FieldSy(node.ident, node.position, level);
+         fsy.SetType((TypeSy) tp);
+         sy = fsy;
       };
 
       return sy;
@@ -302,61 +310,97 @@ public class Semantics {
    }
 
    private static Symbol constDecl(CONSTDECL node) {
-      //System.out.println("checking const....");
       TypeSy exprType = expr(node.expr, node.env);
-      // System.out.println("constDecl: env=" + n.env.toString());
       Symbol tp = node.env.locateByName(node.typeName);
       ConstSy sy = null;
 
-       // check if a type has been declared
       if (tp == null) {
-         //System.out.println("Checking identifier declaration....");
          Error.SemId(node.position, "Identifier not declared", node.typeName);
          return sy;
-      } 
-
-      // check if the declared type exists
-      if (! (tp instanceof TypeSy)) {
-         Error.SemId(node.position, "Type identifier expected", node.typeName);
-         return sy; 
       }
 
-      // check if the constant is a scalar
-      if ( 
-            (node.typeName.equals("INTEGER")) || 
-            (node.typeName.equals("REAL"))   ||
-            (node.typeName.equals("CHAR"))   ||
+      if (! (tp instanceof TypeSy)) {
+         Error.SemId(node.position, "Type identifier expected", node.typeName);
+         return sy;
+      }
+
+      if (
+            (node.typeName.equals("INTEGER")) ||
+            (node.typeName.equals("REAL"))    ||
+            (node.typeName.equals("CHAR"))    ||
             (node.typeName.equals("BOOLEAN"))
-         ){
+         ) {
          sy = new ConstSy(node.ident, node.position, level);
          sy.Type = (TypeSy) tp;
-      } 
-      
-      else {
+      } else {
          Error.Sem(node.position, "Scalar type expected");
          return sy;
       }
 
-      if (exprType != null && !exprType.GetName().equals("$NOTYPE") ){
+      if (exprType != null && !exprType.GetName().equals("$NOTYPE")) {
          TypeSy type = (TypeSy) tp;
 
-         // check if the expr is also of the same type as the constant
-         //System.out.println(node.ident + ": " + type.GetName() + ", R: " + exprType.GetName() );
-         if (!areSameType(type, exprType)){
-            //System.out.println("Checking expr type....");
+         if (!areSameType(type, exprType)) {
             Error.Sem(node.position, "Wrong expression type");
             return sy;
          }
 
-         // check if the expr is constant-valued
-         if (!isBoolType(exprType) && !isConst(node.expr, node.env)){
+         if (!isBoolType(exprType) && !isConst(node.expr, node.env)) {
             Error.Sem(node.position, "Constant expression expected");
+         } else if (isConst(node.expr, node.env)) {
+            // Evaluate constant expression to detect runtime errors (div-by-zero, illegal op)
+            Value v = evalConst(node.expr, node.env);
+            if (v instanceof ErrorValue)
+               Error.Sem(node.position, ((ErrorValue) v).msg);
+            else if (v != null)
+               sy.SetConstantValue(v);
          }
       }
-      // if (exprType == null)
-      //    System.out.println("null detected...");
 
       return sy;
+   }
+
+   private static Value evalConst(EXPRESSION e, Env env) {
+      if (e instanceof INTLIT)
+         return new IntValue(Integer.parseInt(((INTLIT) e).literal));
+      if (e instanceof REALLIT)
+         return new RealValue(Float.parseFloat(((REALLIT) e).literal));
+      if (e instanceof CHARLIT) {
+         String s = ((CHARLIT) e).literal;
+         return new CharValue(s.charAt(0));
+      }
+      if (e instanceof BINARY) {
+         BINARY b = (BINARY) e;
+         Value L = evalConst(b.left, env);
+         Value R = evalConst(b.right, env);
+         if (L == null || R == null) return null;
+         if (L instanceof IntValue && R instanceof IntValue)
+            return IntValue.binaryEval(b.op, (IntValue) L, (IntValue) R, b.position);
+         if (L instanceof RealValue && R instanceof RealValue)
+            return RealValue.binaryEval(b.op, (RealValue) L, (RealValue) R, b.position);
+         if (L instanceof CharValue && R instanceof CharValue)
+            return CharValue.binaryEval(b.op, (CharValue) L, (CharValue) R, b.position);
+         if (L instanceof BoolValue && R instanceof BoolValue)
+            return BoolValue.binaryEval(b.op, (BoolValue) L, (BoolValue) R, b.position);
+         return null;
+      }
+      if (e instanceof UNARY) {
+         UNARY u = (UNARY) e;
+         Value R = evalConst(u.left, env);
+         if (R == null) return null;
+         if (R instanceof IntValue) return IntValue.unaryEval(u.op, (IntValue) R, u.position);
+         if (R instanceof RealValue) return RealValue.unaryEval(u.op, (RealValue) R, u.position);
+         if (R instanceof BoolValue) return BoolValue.unaryEval(u.op, (BoolValue) R, u.position);
+         return null;
+      }
+      if (e instanceof DESIGNATOR) {
+         VARREF v = (VARREF) e;
+         Symbol sy = env.locateByName(v.ident);
+         if (sy instanceof EnumSy)
+            return new BoolValue(((EnumSy) sy).GetEnumValue() != 0);
+         if (sy instanceof ConstSy) return ((ConstSy) sy).GetConstantValue();
+      }
+      return null;
    }
 
    private static Symbol varDecl(VARDECL node) {
@@ -415,7 +459,7 @@ public class Semantics {
          IF2 i = (IF2) s;
          TypeSy condType = expr(i.expr, s.env);
          if (!condType.GetName().equals(Standard.NoType.GetName()) && !isBoolType(condType)) {
-            Error.Sem(s.position, "Boolean type expected");
+            Error.Sem(s.position, "Boolean type expected ");
          }
          i.then_.env = s.env;
          i.else_.env = s.env;
@@ -426,7 +470,7 @@ public class Semantics {
          IF1 i = (IF1) s;
          TypeSy condType = expr(i.expr, s.env);
          if (!condType.GetName().equals(Standard.NoType.GetName()) && !isBoolType(condType)) {
-            Error.Sem(s.position, "Boolean type expected");
+            Error.Sem(s.position, "Boolean type expected ");
          }
          i.then_.env = s.env;
          stats(i.then_, inLoop);
@@ -435,7 +479,7 @@ public class Semantics {
          WHILE w = (WHILE) s;
          TypeSy condType = expr(w.expr, s.env);
          if (!condType.GetName().equals(Standard.NoType.GetName()) && !isBoolType(condType)) {
-            Error.Sem(s.position, "Boolean type expected");
+            Error.Sem(s.position, "Boolean type expected ");
          }
          w.stats.env = s.env;
          stats(w.stats, inLoop);
@@ -446,7 +490,7 @@ public class Semantics {
          stats(r.stats, inLoop);
          TypeSy condType = expr(r.expr, s.env);
          if (!condType.GetName().equals(Standard.NoType.GetName()) && !isBoolType(condType)) {
-            Error.Sem(s.position, "Boolean type expected");
+            Error.Sem(s.position, "Boolean type expected ");
          }
 
       } else if (s instanceof WRITE) {
@@ -479,16 +523,43 @@ public class Semantics {
 
       } else if (s instanceof PROCCALL) {
          PROCCALL pc = (PROCCALL) s;
-         // For now: look up procedure identifier and verify it's a ProcedureSy
-         // Actuals checking deferred until Person 1's PROCDECL is complete
          if (pc.des instanceof VARREF) {
             VARREF v = (VARREF) pc.des;
             Symbol sy = s.env.locateByName(v.ident);
             if (sy == null) {
-               //System.out.println("inside procall...");
-               Error.Sem(s.position, "Identifier not declared");
+               Error.SemId(s.position, "Identifier not declared", v.ident);
             } else if (!(sy instanceof ProcedureSy)) {
                Error.Sem(s.position, "Procedure identifier expected");
+            } else {
+               ProcedureSy proc = (ProcedureSy) sy;
+               // Count actuals
+               int actualCount = 0;
+               ACTUAL cur = pc.actuals;
+               while (!(cur instanceof ACTUALNULL)) { actualCount++; cur = cur.nextActual; }
+               int formalCount = proc.GetProcFormals().count();
+
+               if (actualCount < formalCount) {
+                  Error.Sem(s.position, "Too few actual parameters.");
+               } else if (actualCount > formalCount) {
+                  Error.Sem(s.position, "Too many actual parameters.");
+               } else {
+                  cur = pc.actuals;
+                  for (int i = 0; i < actualCount; i++) {
+                     FormalSy fm = ProcedureSy.GetFormalParam(proc.GetProcFormals(), i);
+                     if (fm != null) {
+                        TypeSy actualType = expr(cur.expr, s.env);
+                        TypeSy formalType = fm.GetType();
+                        if (formalType != null && actualType != null &&
+                            !actualType.GetName().equals(Standard.NoType.GetName())) {
+                           if (!areSameType(formalType, actualType))
+                              Error.Sem(s.position, "Actual/formal parameter type missmatch.");
+                        }
+                        if ("VAR".equals(fm.GetFormalMode()) && !(cur.expr instanceof VARREF))
+                           Error.Sem(s.position, "VAR formal parameter requires variable actual.");
+                     }
+                     cur = cur.nextActual;
+                  }
+               }
             }
          }
 
@@ -680,45 +751,45 @@ public class Semantics {
    public static TypeSy resultType (int op, TypeSy L, TypeSy R, int pos) {
       TypeSy result = Standard.NoType;
 
-      /* BEGIN TASK_1 */
-      if ( ( L.GetName().equals( R.GetName() ) ) ){
-
-         switch (op) {
-            case Token.PLUS, Token.MINUS, Token.STAR, Token.SLASH:
-               if ( isArithmeticType(L) )
-                  result = new TypeSy(L.GetName(), pos, level);
-               else Error.Sem(pos, "Numeric type expected");
-               break;
-
-            case Token.PERCENT:
-               if ( isIntType(L) ){
-                  result = new TypeSy(L.GetName(), pos, level);
-               } else
-                  Error.Sem(pos, "Integer type expected");
-               break;
-
-            case Token.LT, Token.LE, Token.GT, Token.GE, Token.EQ, Token.NE:
-               if ( (isArithmeticType(L) || isCharType(L) ) )
-                  result = new EnumType("BOOLEAN", pos, level);
-               else Error.Sem(pos, "Scalar or reference type expected");
-
-               break;
-
-            case Token.AND, Token.OR:
-               if ( isBoolType(L) )
-                  result = new EnumType("BOOLEAN", pos, level);
-               else
-                  Error.Sem(pos, "Boolean type expected");
-               break;
-
-            default:
-               Error.Sem(pos, "Unknown Operator");
-               break;
+      switch (op) {
+         case Token.PLUS, Token.MINUS, Token.STAR, Token.SLASH: {
+            boolean Lnum = isArithmeticType(L), Rnum = isArithmeticType(R);
+            if (!Lnum) Error.Sem(pos, "Numeric type expected");
+            if (!Rnum) Error.Sem(pos, "Numeric type expected");
+            if (Lnum && Rnum) {
+               if (areSameType(L, R)) result = new TypeSy(L.GetName(), pos, level);
+               else Error.Sem(pos, "Type missmatch");
+            }
+            break;
          }
-      } else
-         Error.Sem(pos, "Type missmatch");
+         case Token.PERCENT: {
+            if (!isIntType(L)) Error.Sem(pos, "Integer type expected");
+            if (!isIntType(R)) Error.Sem(pos, "Integer type expected");
+            if (isIntType(L) && isIntType(R)) result = new TypeSy(L.GetName(), pos, level);
+            break;
+         }
+         case Token.LT, Token.LE, Token.GT, Token.GE, Token.EQ, Token.NE: {
+            boolean Ls = isArithmeticType(L) || isCharType(L);
+            boolean Rs = isArithmeticType(R) || isCharType(R);
+            if (!Ls) Error.Sem(pos, "Scalar or reference type expected");
+            if (!Rs) Error.Sem(pos, "Scalar or reference type expected");
+            if (Ls && Rs) {
+               if (areSameType(L, R)) result = new EnumType("BOOLEAN", pos, level);
+               else Error.Sem(pos, "Type missmatch");
+            }
+            break;
+         }
+         case Token.AND, Token.OR: {
+            if (!isBoolType(L)) Error.Sem(pos, "Boolean type expected");
+            if (!isBoolType(R)) Error.Sem(pos, "Boolean type expected");
+            if (isBoolType(L) && isBoolType(R)) result = new EnumType("BOOLEAN", pos, level);
+            break;
+         }
+         default:
+            Error.Sem(pos, "Unknown Operator");
+            break;
+      }
 
-      /* END TASK_1 */
       return result;
    }
 
